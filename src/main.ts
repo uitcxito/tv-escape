@@ -25,7 +25,7 @@ const down = new Set<string>()
 const movement = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD'])
 const hints: Record<NonNullable<Hint>, string> = {
   move: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动',
-  dodge: '注意路口，追捕者会转弯',
+  dodge: '在岔路拐弯，甩开追捕者',
   exit: '进入绿门过关',
   pulse: '<kbd>空格</kbd> 释放干扰<br>捡电池可补充',
 }
@@ -181,7 +181,7 @@ function releasePulse() {
   if (hits === undefined) return
   sound.enable()
   sound.effect('pulse')
-  showFeedback(hits ? `干扰命中 ${hits} 名 · 快溜！` : '干扰已释放 · 短时保护', '#fff1b9', 1.35)
+  showFeedback(hits ? `干扰命中 ${hits} 名 · 快溜！` : '干扰未命中', '#fff1b9', 1.35)
   sync()
 }
 

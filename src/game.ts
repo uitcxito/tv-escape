@@ -6,10 +6,9 @@ import { add, cast, dot, length, meet, move, mul, sub, unit, v } from './physics
 import type { Span, Vec } from './physics'
 
 export const MAX_CHARGES = 3
-export const PULSE_RADIUS = 158
+export const PULSE_RADIUS = 100
 export const PULSE_DURATION = .56
-const PULSE_SHIELD = .72
-const DISRUPTED_TIME = 1.10
+const DISRUPTED_TIME = .5
 const DISRUPTED_SPEED = .64
 const REACTION_TIME = .60
 const ARRIVAL_DISTANCE = .01
@@ -27,6 +26,7 @@ export interface Enemy {
   trail: Vec[]
   delay: number
   disrupted: number
+  lastSeen?: Vec
   waypoint?: Vec
   reaction: number
 }
@@ -109,15 +109,15 @@ export class Game {
     this.hasPulsed = true
     if (this.hint === 'pulse') this.hint = null
     this.pulse = { origin: this.player, remaining: PULSE_DURATION }
-    this.shield = Math.max(this.shield, PULSE_SHIELD)
     let hits = 0
     for (const enemy of this.enemies) {
       const offset = sub(enemy.position, this.player)
       const distance = length(offset)
-      if (enemy.delay > 0 || distance > PULSE_RADIUS) continue
+      if (enemy.delay > 0 || distance > PULSE_RADIUS || cast(this.player, offset, 0, this.level)) continue
       const direction = distance > 0 ? mul(offset, 1 / distance) : v(this.facing, 0)
       enemy.velocity = mul(direction, this.level.speed)
       enemy.disrupted = DISRUPTED_TIME
+      enemy.lastSeen = undefined
       enemy.waypoint = undefined
       enemy.trail.length = 0
       hits++
@@ -129,14 +129,22 @@ export class Game {
   private nextWaypoint(enemy: Enemy, maze: Maze, player: Vec, arrived: boolean) {
     const offset = sub(player, enemy.position)
     if (length(offset) <= (maze.chaseRange + .5) * CELL_SIZE &&
-        !cast(enemy.position, offset, ENEMY_RADIUS, this.level)) return player
+        !cast(enemy.position, offset, ENEMY_RADIUS, this.level)) {
+      enemy.lastSeen = player
+      return player
+    }
 
     const index = cellAt(maze, enemy.position)
     const cell = maze.cells[index]
-    const distance = mazeDistances(maze, cellAt(maze, player), maze.chaseRange)
-    if (distance[index] === 0 && length(sub(cell.center, enemy.position)) > ARRIVAL_DISTANCE) return cell.center
-
-    let next = cell.neighbors.find(id => distance[id] >= 0 && distance[id] < distance[index])
+    let next: number | undefined
+    if (enemy.lastSeen) {
+      const target = cellAt(maze, enemy.lastSeen)
+      if (target === index) enemy.lastSeen = undefined
+      else {
+        const distance = mazeDistances(maze, target)
+        next = cell.neighbors.find(id => distance[id] < distance[index])
+      }
+    }
     if (next === undefined) {
       if (!arrived) return
       // Out of range: keep moving along the corridor, reversing at a dead end.

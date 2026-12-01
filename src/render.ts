@@ -77,6 +77,19 @@ function drawWalls(c: CanvasRenderingContext2D, boards: readonly Board[]) {
   c.strokeStyle = '#e7def7'
   c.lineWidth = width - 10
   c.stroke(walls)
+  // Recessed seams and fasteners repeat once per wall panel.
+  for (const { a, b } of boards) {
+    const horizontal = a.y === b.y
+    const span = horizontal ? b.x - a.x : b.y - a.y
+    for (let offset = 28; offset < span; offset += 56) {
+      const x = a.x + (horizontal ? offset : 0)
+      const y = a.y + (horizontal ? 0 : offset)
+      const dx = horizontal ? 0 : 5
+      const dy = horizontal ? 5 : 0
+      line(c, [x - dx, y - dy, x + dx, y + dy], '#766a9366', 1.5)
+      disc(c, x + dx, y + dy, 1.4, '#645778')
+    }
+  }
   c.restore()
 }
 
@@ -96,6 +109,19 @@ function drawFloor(c: CanvasRenderingContext2D, level: Level) {
   c.stroke()
   for (let x = 56; x < w; x += 56) {
     for (let y = 56; y < h; y += 56) disc(c, x, y, 1.2, '#a2b4cb59')
+  }
+  // Bake brushed panels and junction markings into the static floor.
+  for (const [i, cell] of (level.maze?.cells ?? []).entries()) {
+    const { x, y } = cell.center
+    const palette = ['#426e9120', '#40847c24', '#80669920']
+    round(c, x - 51, y - 51, 102, 102, 6, palette[Math.floor((i % 10) / 4)])
+    for (let k = 0; k < 5; k++) {
+      line(c, [x - 43, y - 40 + k * 3, x - 31 + (i % 4), y - 40 + k * 3], '#52698042', 1)
+    }
+    if (cell.neighbors.length > 2) {
+      for (const dx of [-1, 1]) for (const dy of [-1, 1])
+        line(c, [x + dx * 20, y + dy * 27, x + dx * 27, y + dy * 27, x + dx * 27, y + dy * 20], '#54768b70', 2)
+    }
   }
   const { x, y } = level.player
   c.setLineDash([4, 5])
@@ -230,7 +256,7 @@ export class Renderer {
   draw(game: Game, time: number, impact: number, speaking?: CastId) {
     const c = this.c
     const { width: w, height: h } = WORLD
-    const scale = Math.min(window.devicePixelRatio || 1, 3)
+    const scale = Math.min(window.devicePixelRatio || 1, 2)
     const width = Math.round(this.canvas.clientWidth * scale)
     const height = Math.round(this.canvas.clientHeight * scale)
     if (!width || !height) return

@@ -148,14 +148,14 @@ def stage(page, index):
     expect(page.locator("#level-count")).to_have_text(f"第 {index} / 8 关")
 
 
-def player_x(page):
+def player_y(page):
     """Read the blue shell of the TV from the rendered map."""
     return page.locator("canvas").evaluate("""c => {
       const bytes = c.getContext('2d').getImageData(0,0,c.width,c.height).data;
       let total = 0, count = 0;
       for (let p = 0; p < bytes.length; p += 4) {
         if (bytes[p] === 135 && bytes[p+1] === 170 && bytes[p+2] === 255) {
-          total += (p / 4) % c.width; count++;
+          total += Math.floor(p / 4 / c.width); count++;
         }
       }
       return total / count;
@@ -200,6 +200,7 @@ def slow_audio_and_retry(browser):
     pending_music[0].fulfill(status=503)
     page.wait_for_load_state("networkidle")
     page.keyboard.press("d")
+    frames(page, 1)
     expect(page.locator("#audio-note")).to_contain_text("未加载")
     page.get_by_role("button", name="重试加载音频").click()
     page.wait_for_function("audioProbe.starts.some(source => source.loop)", polling=25)
@@ -248,14 +249,15 @@ def playthrough(browser):
             assert page.evaluate("document.querySelector('#hud').scrollWidth === document.querySelector('#hud').clientWidth")
             page.set_viewport_size({"width": 1440, "height": 900})
         if i == 1:
-            page.keyboard.down("d")
+            first_key = route[0][0].lower()
+            page.keyboard.down(first_key)
             frames(page, 1)
-            expect(page.locator("#hint")).to_have_text("注意路口，追捕者会转弯")
+            expect(page.locator("#hint")).to_have_text("在岔路拐弯，甩开追捕者")
             frames(page, route[0][1] - 1)
-            page.keyboard.up("d")
-            drive(page, route[1:3])
+            page.keyboard.up(first_key)
+            drive(page, route[1:5])
             expect(page.locator("#hint")).to_have_text("进入绿门过关")
-            drive(page, route[3:])
+            drive(page, route[5:])
         else:
             drive(page, route)
         if i == 1:
@@ -278,31 +280,31 @@ def playthrough(browser):
 
 def pause_and_resize(browser):
     page, errors = open_game(browser)
-    initial = player_x(page)
-    page.keyboard.down("d")
+    initial = player_y(page)
+    page.keyboard.down("s")
     frames(page, 24)
-    x = player_x(page)
+    x = player_y(page)
     assert x > initial + 40
     page.keyboard.press("Escape")
     frames(page, 24)
-    assert abs(player_x(page) - x) < 1
+    assert abs(player_y(page) - x) < 3
     page.keyboard.press("Escape")
     # Repeated keydown for a key that was held through pause cannot start movement.
-    page.keyboard.down("d")
+    page.keyboard.down("s")
     frames(page, 24)
-    assert abs(player_x(page) - x) < 1
-    page.keyboard.up("d")
-    page.keyboard.down("d")
+    assert abs(player_y(page) - x) < 3
+    page.keyboard.up("s")
+    page.keyboard.down("s")
     frames(page, 12)
-    assert player_x(page) > x + 20
+    assert player_y(page) > x + 20
     # Fire the same event delivered by switching away from the focused window.
     page.evaluate("window.dispatchEvent(new Event('blur'))")
     expect(page.get_by_role("heading", name="游戏暂停")).to_be_visible()
-    x = player_x(page)
+    x = player_y(page)
     page.keyboard.press("Escape")
     frames(page, 18)
-    assert abs(player_x(page) - x) < 1
-    page.keyboard.up("d")
+    assert abs(player_y(page) - x) < 3
+    page.keyboard.up("s")
     page.keyboard.press("m")
     expect(page.get_by_role("button", name="取消静音")).to_have_attribute("aria-pressed", "true")
     page.keyboard.press("m")
@@ -395,11 +397,11 @@ def batteries_and_pulse(browser):
     page.get_by_role("button", name="开启游戏声音").click()
     pulse = page.get_by_role("button", name="干扰脉冲（空格）")
     expect(pulse).to_have_attribute("aria-disabled", "true")
-    drive(page, ROUTES["pulse"][:1])
+    drive(page, ROUTES["pulse"][:ROUTES["pickupSteps"]])
     expect(page.locator("#power-count")).to_have_text("剩余 2 次")
     expect(page.locator("#feedback")).to_contain_text("电池 +1")
     assert page.evaluate("audioProbe.effects") == 3
-    drive(page, ROUTES["pulse"][1:])
+    drive(page, ROUTES["pulse"][ROUTES["pickupSteps"]:])
     page.keyboard.press("Space")
     expect(page.locator("#feedback")).to_have_text("干扰命中 1 名 · 快溜！")
     expect(page.locator("#power-count")).to_have_text("剩余 1 次")

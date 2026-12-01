@@ -117,7 +117,7 @@ test('the first actor to touch the player provides the collision cue, regardless
   assert.equal(game.attempts, 1)
 })
 
-test('a pulse spends one charge, repels a nearby chaser, and gives temporary protection', () => {
+test('a pulse spends one charge and repels a nearby chaser without granting immunity', () => {
   const game = new Game([{ ...openLevel, player: v(400, 400), enemies: [] }])
   assert.equal(game.releasePulse(), undefined)
   game.start()
@@ -129,17 +129,17 @@ test('a pulse spends one charge, repels a nearby chaser, and gives temporary pro
   assert.equal(game.charge, 0)
   assert.equal(game.pulseHits, 1)
   assert.equal(game.releasePulse(), undefined)
-  assert.ok(game.protected)
+  assert.equal(game.protected, false)
   const enemy = game.enemies[0]
   assert.ok(enemy.velocity.x > 0)
   assert.ok(enemy.disrupted > 0)
   assert.equal(game.enemies[1].disrupted, 0)
-  for (let i = 0; i < 90; i++) assert.equal(game.tick(v()), undefined)
+  for (let i = 0; i < 36; i++) assert.equal(game.tick(v()), undefined)
   assert.ok(enemy.position.x > 450)
   assert.equal(game.protected, false)
   assert.ok(enemy.disrupted > 0)
   enemy.position = game.player
-  assert.equal(game.tick(v()), undefined, 'a disrupted chaser is harmless even after the shield ends')
+  assert.equal(game.tick(v()), undefined, 'a disrupted chaser is briefly harmless')
   enemy.position = v(500, 400)
   for (let i = 0; i < 45; i++) game.tick(v())
   assert.equal(enemy.disrupted, 0)
